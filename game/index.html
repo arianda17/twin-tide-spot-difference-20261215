@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Twin Tide — Spot the Difference</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='38' fill='none' stroke='%23ffd700' stroke-width='10'/%3E%3Ccircle cx='50' cy='50' r='10' fill='%236bcbff'/%3E%3C/svg%3E">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0a0f1a; color: #e8f0fe; overflow: hidden; }
+    #game-canvas { display: block; width: 100vw; height: 100vh; background: #0a0f1a; }
+    .overlay { position: fixed; inset: 0; background: rgba(10,15,26,0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; pointer-events: none; }
+    .overlay.hidden { display: none; }
+    .overlay-content { background: linear-gradient(135deg, #1a233a 0%, #0d1528 100%); border: 2px solid #3a5a8c; border-radius: 16px; padding: 32px 48px; text-align: center; max-width: 90vw; pointer-events: auto; box-shadow: 0 0 40px rgba(58,90,140,0.3), inset 0 1px 0 rgba(255,255,255,0.05); }
+    .overlay h1 { font-size: 2.2rem; font-weight: 700; margin-bottom: 8px; background: linear-gradient(135deg, #ffd700, #ffaa00, #ff8800); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-shadow: 0 0 30px rgba(255,215,0,0.4); }
+    .overlay .subtitle { color: #a8c0e8; font-size: 1.1rem; margin-bottom: 24px; }
+    .overlay .stats { display: flex; gap: 32px; justify-content: center; margin: 20px 0; flex-wrap: wrap; }
+    .overlay .stat { display: flex; flex-direction: column; align-items: center; }
+    .overlay .stat-value { font-size: 2rem; font-weight: 700; color: #ffd700; text-shadow: 0 0 10px rgba(255,215,0,0.5); }
+    .overlay .stat-label { font-size: 0.85rem; color: #88a8d0; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 4px; }
+    .overlay .stars { display: flex; gap: 8px; justify-content: center; margin: 20px 0; }
+    .overlay .star { font-size: 2.5rem; color: #3a4a6a; filter: drop-shadow(0 0 8px transparent); transition: all 0.2s; }
+    .overlay .star.filled { color: #ffd700; filter: drop-shadow(0 0 12px rgba(255,215,0,0.8)); }
+    .overlay button { background: linear-gradient(135deg, #2a4a7a, #1a3a5a); border: 2px solid #4a6a9c; color: #e8f0fe; padding: 14px 36px; font-size: 1.1rem; font-weight: 600; border-radius: 10px; cursor: pointer; transition: all 0.15s; min-width: 180px; }
+    .overlay button:hover { background: linear-gradient(135deg, #3a5a8a, #2a4a7a); border-color: #6a8acd; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(74,106,156,0.4); }
+    .overlay button:active { transform: translateY(0); }
+    .overlay button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .hint-flash { position: fixed; inset: 0; pointer-events: none; z-index: 50; opacity: 0; transition: opacity 0.15s; background: radial-gradient(circle at var(--hx, 50%) var(--hy, 50%), rgba(100,200,255,0.25) 0%, transparent 60%); }
+    .hint-flash.active { opacity: 1; }
+    .careful-toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: linear-gradient(135deg, #8a2a2a, #6a1a1a); border: 2px solid #ca4a4a; color: #ffcccc; padding: 14px 32px; border-radius: 10px; font-weight: 700; font-size: 1.1rem; z-index: 60; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; box-shadow: 0 4px 24px rgba(202,74,74,0.4); }
+    .careful-toast.show { opacity: 1; transform: translateX(-50%) translateY(-10px); }
+    .level-strip { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; z-index: 30; pointer-events: auto; }
+    .level-btn { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #3a5a8c; background: linear-gradient(135deg, #1a233a, #0d1528); color: #88a8d0; font-weight: 700; font-size: 1rem; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
+    .level-btn:hover:not(:disabled) { border-color: #6a8acd; color: #e8f0fe; transform: scale(1.1); }
+    .level-btn.active { border-color: #ffd700; background: linear-gradient(135deg, #3a3010, #2a2008); color: #ffd700; box-shadow: 0 0 16px rgba(255,215,0,0.5); }
+    .level-btn.complete::after { content: '★'; font-size: 0.7em; position: absolute; top: -4px; right: -4px; color: #ffd700; }
+    .level-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    @media (max-width: 768px) {
+      .overlay-content { padding: 24px 20px; }
+      .overlay h1 { font-size: 1.6rem; }
+      .overlay .stats { gap: 16px; }
+      .overlay .stat-value { font-size: 1.5rem; }
+      .level-btn { width: 36px; height: 36px; font-size: 0.9rem; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="start-overlay" class="overlay">
+    <div class="overlay-content">
+      <h1>Twin Tide</h1>
+      <p class="subtitle">Spot the Difference</p>
+      <p class="subtitle">Four coastal scenes. Find every change.</p>
+      <div class="overlay" style="position:static;background:none;pointer-events:auto;">
+        <button id="start-btn">Begin Journey</button>
+      </div>
+    </div>
+  </div>
+  <div id="level-complete-overlay" class="overlay hidden">
+    <div class="overlay-content">
+      <h1 id="complete-title">Harbor at Dawn</h1>
+      <p class="subtitle" id="complete-subtitle">Level Complete</p>
+      <div class="stars" id="complete-stars"></div>
+      <div class="stats">
+        <div class="stat"><span class="stat-value" id="stat-time">0:00</span><span class="stat-label">Time</span></div>
+        <div class="stat"><span class="stat-value" id="stat-score">0</span><span class="stat-label">Score</span></div>
+        <div class="stat"><span class="stat-value" id="stat-mistakes">0</span><span class="stat-label">Mistakes</span></div>
+        <div class="stat"><span class="stat-value" id="stat-hints">3</span><span class="stat-label">Hints Used</span></div>
+      </div>
+      <button id="next-level-btn">Next Level</button>
+    </div>
+  </div>
+  <div id="game-over-overlay" class="overlay hidden">
+    <div class="overlay-content">
+      <h1>Journey Complete</h1>
+      <p class="subtitle">All four tides explored</p>
+      <div class="stars" id="final-stars"></div>
+      <div class="stats">
+        <div class="stat"><span class="stat-value" id="final-time">0:00</span><span class="stat-label">Total Time</span></div>
+        <div class="stat"><span class="stat-value" id="final-score">0</span><span class="stat-label">Total Score</span></div>
+        <div class="stat"><span class="stat-value" id="final-stars-count">0</span><span class="stat-label">Stars Earned</span></div>
+      </div>
+      <button id="play-again-btn">Play Again (New Seeds)</button>
+    </div>
+  </div>
+  <div class="hint-flash" id="hint-flash"></div>
+  <div class="careful-toast" id="careful-toast">Careful!</div>
+  <div class="level-strip" id="level-strip"></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

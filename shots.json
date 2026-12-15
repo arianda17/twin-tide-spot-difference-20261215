@@ -1,0 +1,8 @@
+{
+  "shots": [
+    { "file": "1-harbor.jpg", "query": "?shot=harbor" },
+    { "file": "2-market.jpg", "query": "?shot=market" },
+    { "file": "3-village.jpg", "query": "?shot=village" },
+    { "file": "4-festival.jpg", "query": "?shot=festival" }
+  ]
+}
